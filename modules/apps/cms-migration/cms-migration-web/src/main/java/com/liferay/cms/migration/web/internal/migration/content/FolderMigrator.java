@@ -19,6 +19,7 @@ import com.liferay.object.service.ObjectEntryFolderLocalService;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -124,6 +125,8 @@ public class FolderMigrator {
 
 		String objectEntryFolderName = name;
 
+		String folderIdSuffix = StringPool.DASH + folderId;
+
 		if (name.length() > maxLength) {
 			cmsMigrationContext.getCMSMigrationReport(
 			).addWarning(
@@ -131,7 +134,7 @@ public class FolderMigrator {
 			);
 
 			objectEntryFolderName = _appendSuffix(
-				maxLength, name, StringPool.DASH + folderId);
+				maxLength, name, folderIdSuffix);
 		}
 
 		ObjectEntryFolder duplicateObjectEntryFolder =
@@ -143,7 +146,26 @@ public class FolderMigrator {
 		String label = name;
 
 		if (duplicateObjectEntryFolder != null) {
-			String suffix = StringPool.DASH + folderId;
+			Group sourceGroup = cmsMigrationContext.getSourceGroup();
+
+			String suffix = StringBundler.concat(
+				" (",
+				sourceGroup.getDescriptiveName(LocaleUtil.getSiteDefault()),
+				")");
+
+			if (suffix.length() <= maxLength) {
+				objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
+
+				duplicateObjectEntryFolder =
+					_objectEntryFolderLocalService.fetchObjectEntryFolder(
+						cmsMigrationContext.getDepotGroupId(),
+						cmsMigrationContext.getCompanyId(),
+						parentObjectEntryFolderId, objectEntryFolderName);
+			}
+
+			if (duplicateObjectEntryFolder != null) {
+				suffix = folderIdSuffix;
+			}
 
 			label = name + suffix;
 			objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
