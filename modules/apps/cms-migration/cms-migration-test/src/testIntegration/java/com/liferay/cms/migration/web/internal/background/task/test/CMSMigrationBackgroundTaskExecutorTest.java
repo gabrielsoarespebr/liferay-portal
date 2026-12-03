@@ -664,6 +664,49 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithDuplicateFolderNamesAndLongSourceGroupName()
+		throws Exception {
+
+		String folderName = RandomTestUtil.randomString();
+
+		_dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		_anotherGroup = GroupTestUtil.addGroup(
+			GroupConstants.DEFAULT_PARENT_GROUP_ID,
+			RandomTestUtil.randomString(maxLength),
+			ServiceContextTestUtil.getServiceContext());
+
+		Folder folder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+		_assertSuccessful(_execute(_anotherGroup.getGroupId(), false));
+
+		ObjectEntryFolder objectEntryFolder =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String name = folderName + StringPool.DASH + folder.getFolderId();
+
+		Assert.assertEquals(name, objectEntryFolder.getName());
+		Assert.assertEquals(
+			name, objectEntryFolder.getLabel(LocaleUtil.getSiteDefault()));
+	}
+
+	@Test
 	public void testExecuteWithEditPages() throws Exception {
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
 			_group.getGroupId(),
