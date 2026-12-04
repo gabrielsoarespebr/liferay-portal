@@ -275,6 +275,7 @@ public class CMSMigrationUtil {
 
 			if ((depotEntry != null) &&
 				(cmsMigrationReport.hasErrors() ||
+				 cmsMigrationReport.hasReviewItems() ||
 				 cmsMigrationReport.hasWarnings())) {
 
 				jsonObject.put(

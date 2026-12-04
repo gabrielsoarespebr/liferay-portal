@@ -134,6 +134,7 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 
 			if (!backgroundTask.isCompleted() || (depotEntry == null) ||
 				(!cmsMigrationReport.hasErrors() &&
+				 !cmsMigrationReport.hasReviewItems() &&
 				 !cmsMigrationReport.hasWarnings())) {
 
 				_writeErrorJSON(
