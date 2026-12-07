@@ -163,12 +163,23 @@ public class FolderMigrator {
 						parentObjectEntryFolderId, objectEntryFolderName);
 			}
 
-			if (duplicateObjectEntryFolder != null) {
+			for (int i = 0; duplicateObjectEntryFolder != null; i++) {
 				suffix = folderIdSuffix;
+
+				if (i > 0) {
+					suffix = folderIdSuffix + StringPool.DASH + i;
+				}
+
+				objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
+
+				duplicateObjectEntryFolder =
+					_objectEntryFolderLocalService.fetchObjectEntryFolder(
+						cmsMigrationContext.getDepotGroupId(),
+						cmsMigrationContext.getCompanyId(),
+						parentObjectEntryFolderId, objectEntryFolderName);
 			}
 
 			label = name + suffix;
-			objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
 
 			cmsMigrationContext.getCMSMigrationReport(
 			).addWarning(
