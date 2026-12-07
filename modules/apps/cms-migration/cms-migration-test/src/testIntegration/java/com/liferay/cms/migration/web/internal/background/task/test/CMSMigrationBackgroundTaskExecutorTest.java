@@ -707,6 +707,102 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithDuplicateFolderNamesAndTakenFolderIdSuffix()
+		throws Exception {
+
+		_anotherGroup = GroupTestUtil.addGroup();
+
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		String folderName1 = RandomTestUtil.randomString(maxLength + 1);
+
+		Folder folder1 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName1,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		String folderName2 = RandomTestUtil.randomString();
+
+		Folder folder2 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName2,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		String folderIdSuffix1 = StringPool.DASH + folder1.getFolderId();
+		String folderIdSuffix2 = StringPool.DASH + folder2.getFolderId();
+		String suffix = StringBundler.concat(
+			" (", _anotherGroup.getDescriptiveName(LocaleUtil.getSiteDefault()),
+			")");
+
+		for (String folderName :
+				new String[] {
+					folderName1.substring(
+						0, maxLength - folderIdSuffix1.length()) +
+							folderIdSuffix1,
+					folderName1.substring(0, maxLength - suffix.length()) +
+						suffix,
+					folderName2, folderName2 + folderIdSuffix2,
+					folderName2 + suffix
+				}) {
+
+			_dlAppLocalService.addFolder(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName,
+				StringPool.BLANK,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+		}
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_anotherGroup.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ObjectEntryFolder objectEntryFolder1 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder1.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String suffix1 = folderIdSuffix1 + "-1";
+
+		Assert.assertEquals(
+			folderName1.substring(0, maxLength - suffix1.length()) + suffix1,
+			objectEntryFolder1.getName());
+		Assert.assertEquals(
+			folderName1 + suffix1,
+			objectEntryFolder1.getLabel(LocaleUtil.getSiteDefault()));
+
+		ObjectEntryFolder objectEntryFolder2 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder2.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String name2 = folderName2 + folderIdSuffix2 + "-1";
+
+		Assert.assertEquals(name2, objectEntryFolder2.getName());
+		Assert.assertEquals(
+			name2, objectEntryFolder2.getLabel(LocaleUtil.getSiteDefault()));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"Renamed the folder ", folderName2, " to ", name2,
+					" because the parent folder already has a folder named ",
+					folderName2)));
+	}
+
+	@Test
 	public void testExecuteWithEditPages() throws Exception {
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
 			_group.getGroupId(),
