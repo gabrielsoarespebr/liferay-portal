@@ -3776,6 +3776,75 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndBlogsEntryAbstract()
+		throws Exception {
+
+		String description =
+			RandomTestUtil.randomString() + " < " +
+				RandomTestUtil.randomString();
+
+		BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
+			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), description,
+			RandomTestUtil.randomString(), new Date(), false, false,
+			new String[0], null, null, null,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		Layout contentLayout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		String infoItemRendererKey =
+			"com.liferay.blogs.web.internal.info.item.renderer." +
+				"BlogsEntryAbstractInfoItemRenderer";
+
+		FragmentEntryLink fragmentEntryLink =
+			ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+				JSONUtil.put(
+					"com.liferay.fragment.entry.processor.freemarker." +
+						"FreeMarkerFragmentEntryProcessor",
+					JSONUtil.put(
+						"itemSelector",
+						JSONUtil.put(
+							"className", BlogsEntry.class.getName()
+						).put(
+							"classPK", String.valueOf(blogsEntry.getEntryId())
+						).put(
+							"template",
+							JSONUtil.put(
+								"infoItemRendererKey", infoItemRendererKey)
+						))
+				).toString(),
+				contentLayout,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(contentLayout.getPlid()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		JSONObject editableValuesJSONObject = JSONFactoryUtil.createJSONObject(
+			fragmentEntryLink.getEditableValues());
+
+		JSONObject templateJSONObject = editableValuesJSONObject.getJSONObject(
+			"com.liferay.fragment.entry.processor.freemarker." +
+				"FreeMarkerFragmentEntryProcessor"
+		).getJSONObject(
+			"itemSelector"
+		).getJSONObject(
+			"template"
+		);
+
+		String content = _render(
+			_getObjectEntry(
+				"CMS_MIGRATION_BLOGS_ENTRY",
+				"CMS_MIGRATION_BLOGS_ENTRY_" + blogsEntry.getEntryId()),
+			templateJSONObject.getLong("templateKey"));
+
+		Assert.assertTrue(
+			content, content.contains(HtmlUtil.escape(description)));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndBlogsEntryPublishDate()
 		throws Exception {
 
@@ -7675,6 +7744,16 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	private String _render(long templateEntryId, ObjectEntry objectEntry)
+		throws Exception {
+
+		MockHttpServletRequest mockHttpServletRequest =
+			_getMockHttpServletRequest(
+				LayoutTestUtil.addTypeContentLayout(_group));
+
+		return _render(objectEntry, templateEntry.getTemplateEntryId());
+	}
+
+	private String _render(ObjectEntry objectEntry, long templateEntryId)
 		throws Exception {
 
 		MockHttpServletRequest mockHttpServletRequest =
