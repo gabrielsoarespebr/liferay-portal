@@ -104,7 +104,8 @@ public class InformationTemplateGenerator {
 					_getFieldId(
 						objectDefinition,
 						CMSMigrationConstants.OBJECT_FIELD_NAME_SMALL_IMAGE),
-					_getSummary(objectDefinition)
+					_getSummary(objectDefinition),
+					_getSummaryExpression(objectDefinition)
 				}),
 			cmsMigrationContext.getServiceContext());
 
@@ -132,6 +133,21 @@ public class InformationTemplateGenerator {
 	}
 
 	private String _getSummary(ObjectDefinition objectDefinition) {
+		ObjectField objectField = _objectFieldLocalService.fetchObjectField(
+			objectDefinition.getObjectDefinitionId(),
+			CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION);
+
+		if ((objectField != null) &&
+			objectField.compareBusinessType(
+				ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT)) {
+
+			return "htmlUtil.stripHtml(summary)";
+		}
+
+		return "htmlUtil.escape(summary)";
+	}
+
+	private String _getSummaryExpression(ObjectDefinition objectDefinition) {
 		ObjectField objectField = _objectFieldLocalService.fetchObjectField(
 			objectDefinition.getObjectDefinitionId(),
 			CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION);
