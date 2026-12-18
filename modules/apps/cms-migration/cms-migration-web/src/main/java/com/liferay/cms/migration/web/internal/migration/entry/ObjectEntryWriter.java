@@ -223,11 +223,13 @@ public class ObjectEntryWriter {
 		String availableDefaultLanguageId = _getAvailableDefaultLanguageId(
 			defaultLanguageId, depotGroupId, values);
 
+		Set<String> automaticTextFieldNames = new TreeSet<>();
 		Map<String, Set<String>> languageIdsMap = new TreeMap<>();
 
 		_putAvailableLocalizedValues(
-			availableDefaultLanguageId, defaultLanguageId, StringPool.BLANK,
-			depotGroupId, languageIdsMap, values);
+			automaticTextFieldNames, availableDefaultLanguageId,
+			defaultLanguageId, StringPool.BLANK, depotGroupId, languageIdsMap,
+			objectDefinition.getObjectDefinitionId(), values);
 
 		values.put("externalReferenceCode", externalReferenceCode);
 
@@ -319,6 +321,9 @@ public class ObjectEntryWriter {
 				objectEntry);
 		}
 
+		_addAutomaticTextWarning(
+			automaticTextFieldNames, cmsMigrationContext,
+			availableDefaultLanguageId, externalReferenceCode);
 		_addEmptyFieldsWarning(
 			cmsMigrationContext, externalReferenceCode, depotGroupId,
 			languageIdsMap);
@@ -354,6 +359,7 @@ public class ObjectEntryWriter {
 		ServiceContext serviceContext = _getServiceContext(
 			approved, cmsMigrationContext);
 
+		Set<String> automaticTextFieldNames = new TreeSet<>();
 		Map<String, Set<String>> languageIdsMap = new TreeMap<>();
 
 		for (int i = 0; i < itemObjectEntryValuesList.size(); i++) {
@@ -364,9 +370,10 @@ public class ObjectEntryWriter {
 				itemObjectEntryValues.getValues());
 
 			_putAvailableLocalizedValues(
-				defaultLanguageId, defaultLanguageId,
+				automaticTextFieldNames, defaultLanguageId, defaultLanguageId,
 				StringBundler.concat(ddmFormField.getName(), " ", i + 1, " > "),
-				depotGroupId, languageIdsMap, values);
+				depotGroupId, languageIdsMap, repeatableGroupObjectDefinitionId,
+				values);
 
 			String externalReferenceCode =
 				CMSMigrationDDMFormFieldUtil.
@@ -407,6 +414,9 @@ public class ObjectEntryWriter {
 				_objectEntryLocalService.updateObjectEntry(itemObjectEntry));
 		}
 
+		_addAutomaticTextWarning(
+			automaticTextFieldNames, cmsMigrationContext, defaultLanguageId,
+			objectEntry.getExternalReferenceCode());
 		_addEmptyFieldsWarning(
 			cmsMigrationContext, objectEntry.getExternalReferenceCode(),
 			depotGroupId, languageIdsMap);
@@ -416,6 +426,25 @@ public class ObjectEntryWriter {
 			objectEntry, repeatableGroupObjectDefinitionId);
 
 		return itemObjectEntries;
+	}
+
+	private void _addAutomaticTextWarning(
+		Set<String> automaticTextFieldNames,
+		CMSMigrationContext cmsMigrationContext, String defaultLanguageId,
+		String externalReferenceCode) {
+
+		if (SetUtil.isEmpty(automaticTextFieldNames)) {
+			return;
+		}
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addWarning(
+			StringBundler.concat(
+				"Migrated the entry ", externalReferenceCode,
+				" with [automatic_text] in ",
+				StringUtil.merge(automaticTextFieldNames, "; "),
+				" because required fields need text in ", defaultLanguageId)
+		);
 	}
 
 	private void _addEmptyFieldsWarning(
@@ -609,22 +638,56 @@ public class ObjectEntryWriter {
 	}
 
 	private void _putAvailableLocalizedValues(
-		String availableDefaultLanguageId, String defaultLanguageId,
-		String fieldNamePrefix, long groupId,
-		Map<String, Set<String>> languageIdsMap,
+		Set<String> automaticTextFieldNames, String availableDefaultLanguageId,
+		String defaultLanguageId, String fieldNamePrefix, long groupId,
+		Map<String, Set<String>> languageIdsMap, long objectDefinitionId,
 		Map<String, Serializable> values) {
 
 		for (Map.Entry<String, Serializable> entry : values.entrySet()) {
 			String key = entry.getKey();
 
-			if (key.endsWith("_i18n") && (entry.getValue() instanceof Map)) {
-				entry.setValue(
-					(Serializable)_getAvailableLocalizedValues(
-						availableDefaultLanguageId, defaultLanguageId,
-						fieldNamePrefix + StringUtil.removeLast(key, "_i18n"),
-						groupId, languageIdsMap,
-						(Map<String, Serializable>)entry.getValue()));
+			if (!key.endsWith("_i18n") || !(entry.getValue() instanceof Map)) {
+				continue;
 			}
+
+			String objectFieldName = StringUtil.removeLast(key, "_i18n");
+
+			String fieldName = fieldNamePrefix + objectFieldName;
+
+			HashMap<String, Serializable> availableLocalizedValues =
+				_getAvailableLocalizedValues(
+					availableDefaultLanguageId, defaultLanguageId, fieldName,
+					groupId, languageIdsMap,
+					(Map<String, Serializable>)entry.getValue());
+
+			entry.setValue(availableLocalizedValues);
+
+			if (Validator.isNotNull(
+					availableLocalizedValues.get(availableDefaultLanguageId))) {
+
+				continue;
+			}
+
+			ObjectField objectField = _objectFieldLocalService.fetchObjectField(
+				objectDefinitionId, objectFieldName);
+
+			if ((objectField == null) || !objectField.isRequired() ||
+				!ArrayUtil.contains(
+					new String[] {
+						ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT,
+						ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT,
+						ObjectFieldConstants.BUSINESS_TYPE_TEXT
+					},
+					objectField.getBusinessType())) {
+
+				continue;
+			}
+
+			availableLocalizedValues.put(
+				availableDefaultLanguageId, "[automatic_text]");
+
+			automaticTextFieldNames.add(fieldName);
+			languageIdsMap.remove(fieldName);
 		}
 	}
 
